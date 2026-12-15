@@ -38,7 +38,7 @@ MAX_BYTES = int(os.environ.get("MAX_UPLOAD_MB", "500")) * 1024 * 1024
 MAX_PARALLEL = max(1, int(os.environ.get("MAX_PARALLEL", "1")))
 JOB_TTL = int(os.environ.get("JOB_TTL_MIN", "30")) * 60  # dono videos 30 min mein delete
 TARGETS = {"1080p": 1920, "2k": 2560, "4k": 3840}  # long side in pixels
-PRESETS = {"fast": ("veryfast", "19"), "balanced": ("medium", "17"), "best": ("slow", "14")}
+PRESETS = {"fast": ("veryfast", "19"), "balanced": ("veryfast", "17"), "best": ("faster", "15")}
 ALLOWED_EXT = (".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v")
 
 jobs = {}
@@ -91,7 +91,7 @@ def build_filter(ow, oh, enhance, iw=0, ih=0, quality="balanced"):
         parts.append("gradfun=1.2:8")             # banding (rangon ki seedhi) khatam
     flags = "lanczos+accurate_rnd+full_chroma_inp+full_chroma_int"
     # bara jump ho to do steps mein scale — kinare saaf rehte hain
-    if iw and ih and max(ow / iw, oh / ih) > 2.0:
+    if False and iw and ih and max(ow / iw, oh / ih) > 2.0:
         mw = max(2, round((iw + ow) / 2 / 2) * 2)
         mh = max(2, round((ih + oh) / 2 / 2) * 2)
         parts.append(f"scale={mw}:{mh}:flags={flags}")
@@ -138,7 +138,7 @@ def run_job(job_id):
                                     info["width"], info["height"], job["quality"]),
                 "-c:v", "libx264", "-preset", preset, "-crf", crf,
                 # halki RAM wale free server (512MB) par bhi 4K chal jaye
-                "-threads", "2", "-x264-params", "rc-lookahead=10:ref=2:bframes=3",
+                "-threads", "1", "-x264-params", "rc-lookahead=0:ref=1:bframes=0:aq-mode=0:trellis=0:sliced-threads=0",
                 "-profile:v", "high", "-level", "5.1",
                 "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
                 "-movflags", "+faststart",

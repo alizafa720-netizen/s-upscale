@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S Upscale — Video to 2K / 4K</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#09090d;color:#f7f7fa;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+  .wrap{max-width:720px;margin:0 auto;padding-bottom:50px}
+  .nav{display:flex;justify-content:space-between;align-items:center;padding:18px 22px}
+  .logo{font-size:18px;font-weight:800}.logo span{color:#ff4d4d}
+  .navbtn{background:#fff;color:#0a0a0e;border:0;border-radius:99px;padding:10px 19px;font-weight:750;font-size:13px;cursor:pointer}
+  .hero{text-align:center;padding:30px 24px 4px}
+  .kicker{font-size:12px;font-weight:800;letter-spacing:2.6px;color:#ff6b5e}
+  h1{font-size:38px;line-height:1.12;margin:14px 0 13px;font-weight:850;letter-spacing:-.8px}
+  h1 span{color:#8e8ea3}
+  .sub{color:#a3a3b5;font-size:15px;line-height:1.65;max-width:460px;margin:0 auto}
+  .card{margin:24px 20px 20px;background:#111118;border:1px solid #22222e;border-radius:24px;padding:20px;box-shadow:0 34px 80px rgba(0,0,0,.55)}
+  .ba{position:relative;border-radius:18px;overflow:hidden;height:242px;background:#000}
+  .ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .ba .before{filter:saturate(.72) contrast(.94) brightness(.96)}
+  .ba .after{clip-path:inset(0 0 0 50%);filter:saturate(1.18) contrast(1.06)}
+  .ba .line{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;box-shadow:0 0 12px rgba(0,0,0,.65)}
+  .ba .knob{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:50%;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;box-shadow:0 10px 28px rgba(0,0,0,.5)}
+  .tag{position:absolute;top:13px;background:rgba(8,8,12,.66);color:#fff;font-size:11px;font-weight:800;padding:6px 12px;border-radius:99px;letter-spacing:.6px}
+  .tag.l{left:13px}.tag.r{right:13px;background:#e50914}
+  input[type=range]{width:100%;margin:15px 0 2px;accent-color:#e50914;height:28px;cursor:pointer}
+  .hint{text-align:center;color:#77778c;font-size:12px}
+  .drop{border:1.5px dashed #34344a;border-radius:18px;padding:28px 16px;text-align:center;margin-top:18px;background:#0d0d14;cursor:pointer;transition:.22s}
+  .drop:hover,.drop.over{border-color:#e50914;background:#130d12}
+  .drop .up{width:52px;height:52px;margin:0 auto 11px;border-radius:50%;background:#1b1b28;border:1px solid #2c2c3e;display:flex;align-items:center;justify-content:center}
+  .drop b{font-size:16px}.drop p{color:#77778c;font-size:12.5px;margin-top:6px}
+  video{width:100%;border-radius:14px;background:#000;max-height:420px;margin-top:16px}
+  .lbl{font-size:11px;color:#77778c;text-transform:uppercase;letter-spacing:1.6px;margin:22px 0 10px;font-weight:800}
+  .seg{display:flex;background:#0d0d14;border:1px solid #22222e;border-radius:16px;padding:5px;gap:5px}
+  .seg button{flex:1;border:0;background:transparent;color:#9a9ab0;border-radius:12px;padding:13px 4px;font-size:15px;font-weight:800;cursor:pointer;transition:.22s}
+  .seg button small{display:block;font-size:10.5px;font-weight:600;opacity:.72;margin-top:2px}
+  .seg button.sel{background:#fff;color:#0a0a0e}
+  .row{display:flex;gap:10px}
+  .opt{flex:1;border:1.5px solid #262636;background:#0d0d14;color:#f7f7fa;border-radius:16px;padding:16px 6px 14px;text-align:center;cursor:pointer;font-size:14.5px;font-weight:800;transition:.2s}
+  .opt:hover{border-color:#45455e;transform:translateY(-2px)}
+  .opt small{display:block;color:#77778c;font-size:11px;font-weight:600;margin-top:4px}
+  .opt .radio{width:19px;height:19px;border-radius:50%;border:2px solid #3d3d55;margin:0 auto 8px;position:relative}
+  .opt.sel{border-color:#e50914;background:#170e13}
+  .opt.sel .radio{border-color:#e50914}
+  .opt.sel .radio:after{content:'';position:absolute;inset:3px;border-radius:50%;background:#e50914}
+  .checks{display:flex;gap:8px;flex-wrap:wrap;margin-top:17px}
+  .chk{font-size:12px;font-weight:650;color:#c9c9d8;border:1px solid #262636;background:#0d0d14;border-radius:99px;padding:8px 13px;cursor:pointer}
+  .chk i{color:#35d07f;font-style:normal;font-weight:900}
+  .chk.off{opacity:.45}.chk.off i{color:#77778c}
+  .btn{width:100%;margin-top:20px;border:0;border-radius:16px;padding:18px;font-size:16.5px;font-weight:850;background:#e50914;color:#fff;cursor:pointer;box-shadow:0 18px 40px rgba(229,9,20,.38);transition:.2s}
+  .btn:hover{background:#f6121f}.btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.ghost{background:transparent;border:1.5px solid #34344a;box-shadow:none;color:#c9c9d8;margin-top:10px;padding:13px}
+  .bar{height:10px;background:#0d0d14;border:1px solid #262636;border-radius:99px;overflow:hidden;margin-top:16px}
+  .bar i{display:block;height:100%;width:0;background:#e50914;border-radius:99px;transition:width .3s}
+  .status{font-size:13px;color:#9a9ab0;margin-top:10px;min-height:18px;text-align:center;white-space:pre-line}
+  .specs{display:flex;gap:10px;margin-top:14px}
+  .spec{flex:1;background:#0d0d14;border:1px solid #262636;border-radius:14px;padding:13px;text-align:center}
+  .spec small{color:#77778c;font-size:10px;text-transform:uppercase;letter-spacing:1.2px;display:block;font-weight:800}
+  .spec b{font-size:15px}
+  .hidden{display:none}
+  .dl{display:block;text-align:center;text-decoration:none;background:#0f9d63;box-shadow:0 18px 40px rgba(15,157,99,.35)}
+  .feats{padding:0 20px;display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .feat{background:#111118;border:1px solid #22222e;border-radius:18px;padding:17px}
+  .feat .n{font-size:21px;font-weight:850;color:#e50914;display:block;margin-bottom:7px}
+  .feat b{font-size:13.5px;display:block;margin-bottom:5px}
+  .feat p{color:#77778c;font-size:12px;line-height:1.6}
+  .steps{padding:24px 22px 6px}.steps h3{font-size:17px;text-align:center}
+  .step{display:flex;gap:14px;margin-top:17px;align-items:flex-start}
+  .num{flex:0 0 29px;height:29px;border-radius:50%;background:#fff;color:#0a0a0e;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center}
+  .step p{margin-top:4px;font-size:13.5px;line-height:1.6;color:#dedee9}
+  .step p span{color:#77778c}
+  .foot{border-top:1px solid #1c1c28;margin-top:24px;padding:17px 20px;text-align:center;color:#5d5d72;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="nav"><div class="logo">S <span>Upscale</span></div>
+    <button class="navbtn" onclick="document.getElementById('drop').scrollIntoView({behavior:'smooth'})">Free shuru karo</button></div>
+
+  <div class="hero">
+    <div class="kicker">VIDEO UPSCALER</div>
+    <h1>Simple video.<br><span>Ultra HD quality.</span></h1>
+    <p class="sub">Apni video ko 2K ya 4K mein badlo — sharp, saaf aur behtar rangon ke saath. Na app, na extension. Seedha online.</p>
+  </div>
+
+  <div class="card">
+    <div class="ba">
+      <img class="before" src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1600&q=85&auto=format&fit=crop" alt="">
+      <img class="after" id="after" src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1600&q=85&auto=format&fit=crop" alt="">
+      <span class="tag l">PEHLE • 720p</span><span class="tag r" id="tagR">BAAD MEIN • 4K</span>
+      <div class="line" id="baLine"></div><div class="knob" id="baKnob">‹›</div>
+    </div>
+    <input type="range" id="baRange" min="4" max="96" value="50">
+    <p class="hint">Slider ghumao aur farq dekho</p>
+
+    <div class="drop" id="drop">
+      <div class="up"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f7f7fa" stroke-width="2.2"><path d="M12 16V5M7 9.5 12 4.5 17 9.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></div>
+      <b>Apni video yahan drop karo</b><p>ya click karke chuno — MP4, MOV, MKV, WEBM • max 500MB</p>
+      <input type="file" id="file" accept="video/*" class="hidden">
+    </div>
+    <div id="previewBox" class="hidden">
+      <video id="preview" controls playsinline></video>
+      <p class="status" id="srcInfo"></p>
+    </div>
+
+    <div class="lbl">Output size</div>
+    <div class="seg" id="targets">
+      <button data-v="1080p">1080p<small>Full HD</small></button>
+      <button data-v="2k">2K<small>2560 × 1440</small></button>
+      <button data-v="4k" class="sel">4K<small>3840 × 2160</small></button>
+    </div>
+    <p class="hint" style="margin-top:9px">Vertical (9:16) video par 4K = 2160 × 3840, 2K = 1440 × 2560</p>
+
+    <div class="lbl">Quality mode</div>
+    <div class="row" id="qualities">
+      <button class="opt" data-v="fast"><span class="radio"></span>Fast<small>jaldi tayyar</small></button>
+      <button class="opt sel" data-v="balanced"><span class="radio"></span>Balanced<small>roz ka best</small></button>
+      <button class="opt" data-v="best"><span class="radio"></span>Best<small>sab se saaf</small></button>
+    </div>
+
+    <div class="checks">
+      <span class="chk" id="enhanceChk"><i>✓</i> Enhance — noise saaf, sharp, rang behtar</span>
+      <span class="chk"><i>✓</i> Audio original</span>
+    </div>
+
+    <button class="btn" id="go" disabled>Pehle video chuno</button>
+    <div id="progBox" class="hidden">
+      <div class="bar"><i id="barFill"></i></div>
+      <p class="status" id="status"></p>
+      <button class="btn ghost" id="cancel">Cancel karo</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="resultCard">
+    <b style="font-size:18px">Tayyar hai</b>
+    <video id="resultVideo" controls playsinline></video>
+    <div class="specs">
+      <div class="spec"><small>Pehle</small><b id="specBefore">—</b></div>
+      <div class="spec"><small>Ab</small><b id="specAfter">—</b></div>
+      <div class="spec"><small>File size</small><b id="specSize">—</b></div>
+    </div>
+    <a class="btn dl" id="download" href="#">Download karo</a>
+  </div>
+
+  <div class="feats">
+    <div class="feat"><span class="n">4K</span><b>Asal Ultra HD size</b><p>Vertical video 2160×3840, seedhi video 3840×2160 — pura bara frame.</p></div>
+    <div class="feat"><span class="n">2K</span><b>Halki file, saaf quality</b><p>Jaldi upload ke liye 2K — size chhota, quality phir bhi bohat behtar.</p></div>
+    <div class="feat"><span class="n">♪</span><b>Audio bilkul original</b><p>Awaaz, music aur timing waisi ki waisi — sirf tasveer behtar hoti hai.</p></div>
+    <div class="feat"><span class="n">0</span><b>Install kuch nahi</b><p>Na app, na extension — link kholo, video dalo, download karo.</p></div>
+  </div>
+
+  <div class="steps">
+    <h3>Kaise kaam karega</h3>
+    <div class="step"><div class="num">1</div><p><b>Video upload karo</b> <span>— size aur time foran nazar aayega.</span></p></div>
+    <div class="step"><div class="num">2</div><p><b>2K ya 4K chuno</b> <span>— saath quality mode, Enhance khud on.</span></p></div>
+    <div class="step"><div class="num">3</div><p><b>Progress dekho</b> <span>— server upscale karega, % saaf chalega.</span></p></div>
+    <div class="step"><div class="num">4</div><p><b>Download karo</b> <span>— video wahi play karke check bhi kar sakte ho.</span></p></div>
+  </div>
+  <div class="foot">S Upscale — simple video, Ultra HD quality</div>
+</div>
+
+<script>
+let file=null, target="4k", quality="balanced", enhance=true, jobId=null, polling=null;
+const $=id=>document.getElementById(id);
+
+// before/after slider
+$("baRange").oninput=e=>{
+  const v=e.target.value;
+  $("after").style.clipPath=`inset(0 0 0 ${v}%)`;
+  $("baLine").style.left=v+"%"; $("baKnob").style.left=v+"%";
+};
+function pickRow(id,set){
+  $(id).querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    $(id).querySelectorAll("button").forEach(x=>x.classList.remove("sel"));
+    b.classList.add("sel"); set(b.dataset.v); updateGo();
+  });
+}
+pickRow("targets",v=>{target=v;$("tagR").textContent="BAAD MEIN • "+v.toUpperCase();});
+pickRow("qualities",v=>quality=v);
+$("enhanceChk").onclick=()=>{enhance=!enhance;$("enhanceChk").classList.toggle("off",!enhance);};
+
+const drop=$("drop"),input=$("file");
+drop.onclick=()=>input.click();
+["dragover","dragleave","drop"].forEach(e=>drop.addEventListener(e,ev=>{
+  ev.preventDefault();drop.classList.toggle("over",e==="dragover");
+  if(e==="drop"&&ev.dataTransfer.files[0])setFile(ev.dataTransfer.files[0]);
+}));
+input.onchange=()=>input.files[0]&&setFile(input.files[0]);
+
+function updateGo(){
+  $("go").disabled=!file;
+  $("go").textContent=file?target.toUpperCase()+" mein Upscale karo":"Pehle video chuno";
+}
+function setFile(f){
+  file=f;
+  $("preview").src=URL.createObjectURL(f);
+  $("previewBox").classList.remove("hidden");
+  $("resultCard").classList.add("hidden");
+  $("preview").onloadedmetadata=()=>{
+    const v=$("preview");
+    $("srcInfo").textContent=`${f.name} — ${v.videoWidth} × ${v.videoHeight}, ${v.duration.toFixed(1)}s, ${(f.size/1048576).toFixed(1)}MB`;
+  };
+  updateGo();
+}
+function setStatus(pct,text){$("barFill").style.width=pct+"%";$("status").textContent=text;}
+function fmtEta(s){if(s==null)return"";return s<60?` • takreeban ${s}s baqi`:` • takreeban ${Math.ceil(s/60)} min baqi`;}
+
+$("go").onclick=()=>{
+  if(!file)return;
+  $("go").disabled=true;
+  $("progBox").classList.remove("hidden");
+  $("resultCard").classList.add("hidden");
+  // upload with real progress
+  const xhr=new XMLHttpRequest();
+  xhr.open("POST","/api/jobs");
+  xhr.setRequestHeader("X-Filename",encodeURIComponent(file.name));
+  xhr.setRequestHeader("X-Target",target);
+  xhr.setRequestHeader("X-Quality",quality);
+  xhr.setRequestHeader("X-Enhance",enhance?"1":"0");
+  xhr.upload.onprogress=e=>{
+    if(e.lengthComputable)setStatus(Math.round(e.loaded/e.total*100),
+      `Upload ho raha hai… ${Math.round(e.loaded/e.total*100)}%`);
+  };
+  xhr.onload=()=>{
+    let data={};try{data=JSON.parse(xhr.responseText);}catch(_){}
+    if(xhr.status!==202){setStatus(0,"Error: "+(data.error||"upload fail"));updateGo();return;}
+    jobId=data.id;poll();
+  };
+  xhr.onerror=()=>{setStatus(0,"Error: server se rabta nahi hua.");updateGo();};
+  xhr.send(file);
+};
+$("cancel").onclick=async()=>{
+  if(jobId)await fetch(`/api/jobs/${jobId}/cancel`,{method:"POST"});
+};
+
+async function poll(){
+  clearTimeout(polling);
+  let job;
+  try{job=await(await fetch("/api/jobs/"+jobId)).json();}
+  catch(_){polling=setTimeout(poll,2000);return;}
+  if(job.status==="done"){
+    setStatus(100,"Ho gaya — 100%");
+    $("specBefore").textContent=`${job.source.width} × ${job.source.height}`;
+    $("specAfter").textContent=`${job.output.width} × ${job.output.height}`;
+    $("specSize").textContent=job.output.size_mb+" MB";
+    $("download").href=`/api/jobs/${jobId}/download`;
+    $("resultVideo").src=`/api/jobs/${jobId}/download`;
+    $("resultCard").classList.remove("hidden");
+    $("cancel").classList.add("hidden");
+    updateGo();return;
+  }
+  if(job.status==="error"||job.status==="cancelled"){
+    setStatus(0,job.status==="cancelled"?"Cancel kar diya.":"Error: "+job.error);
+    $("cancel").classList.add("hidden");updateGo();return;
+  }
+  $("cancel").classList.remove("hidden");
+  if(job.status==="queued"){
+    setStatus(2,`Queue mein hai — number ${job.queue_position||1}. Thoda intezar karo…`);
+  }else{
+    setStatus(job.progress||2,
+      `Server par ${target.toUpperCase()} upscale ho raha hai… ${job.progress}%`+
+      (job.output?`  (${job.source.width}×${job.source.height} → ${job.output.width}×${job.output.height})`:"")+
+      fmtEta(job.eta_sec));
+  }
+  polling=setTimeout(poll,1200);
+}
+</script>
+</body>
+</html>

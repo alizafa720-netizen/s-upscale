@@ -85,10 +85,11 @@ def build_filter(ow, oh, enhance, iw=0, ih=0, quality="balanced"):
     parts = []
     if enhance:
         if quality == "best":
-            parts.append("hqdn3d=2.0:2.0:6:6")    # zyada noise saaf
+            parts.append("hqdn3d=3.0:3.0:8:8")    # mazboot noise saaf
+            parts.append("atadenoise=0.04:0.04:0.06:0.06")
         else:
-            parts.append("hqdn3d=1.2:1.2:4:4")    # light noise saaf
-        parts.append("gradfun=1.2:8")             # banding (rangon ki seedhi) khatam
+            parts.append("hqdn3d=1.6:1.6:5:5")    # light noise saaf
+        parts.append("gradfun=1.4:10")            # banding (rangon ki seedhi) khatam
     flags = "lanczos+accurate_rnd+full_chroma_inp+full_chroma_int"
     # bara jump ho to do steps mein scale — kinare saaf rehte hain
     if False and iw and ih and max(ow / iw, oh / ih) > 2.0:
@@ -97,11 +98,11 @@ def build_filter(ow, oh, enhance, iw=0, ih=0, quality="balanced"):
         parts.append(f"scale={mw}:{mh}:flags={flags}")
     parts.append(f"scale={ow}:{oh}:flags={flags}")
     if enhance:
-        parts.append("cas=0.65")                  # contrast-adaptive sharpen (kinare saaf)
+        parts.append("cas=0.9" if quality == "best" else "cas=0.75")
         if quality in ("balanced", "best"):
-            parts.append("unsharp=5:5:0.35:5:5:0.0")  # halki extra sharpness
-        parts.append("vibrance=0.14")             # rang gehre, skin tone kharab kiye baghair
-        parts.append("eq=contrast=1.04:brightness=0.005:saturation=1.06")
+            parts.append("unsharp=5:5:0.7:5:5:0.0" if quality == "best" else "unsharp=5:5:0.45:5:5:0.0")
+        parts.append("vibrance=0.24" if quality == "best" else "vibrance=0.18")
+        parts.append("eq=contrast=1.07:brightness=0.008:saturation=1.12" if quality == "best" else "eq=contrast=1.05:brightness=0.005:saturation=1.08")
     parts.append("format=yuv420p")
     return ",".join(parts)
 

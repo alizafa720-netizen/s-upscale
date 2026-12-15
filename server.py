@@ -38,7 +38,7 @@ MAX_BYTES = int(os.environ.get("MAX_UPLOAD_MB", "500")) * 1024 * 1024
 MAX_PARALLEL = max(1, int(os.environ.get("MAX_PARALLEL", "1")))
 JOB_TTL = int(os.environ.get("JOB_TTL_MIN", "60")) * 60
 TARGETS = {"1080p": 1920, "2k": 2560, "4k": 3840}  # long side in pixels
-PRESETS = {"fast": ("veryfast", "20"), "balanced": ("medium", "18"), "best": ("slow", "16")}
+PRESETS = {"fast": ("veryfast", "19"), "balanced": ("medium", "17"), "best": ("slow", "14")}
 ALLOWED_EXT = (".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v")
 
 jobs = {}
@@ -79,17 +79,29 @@ def output_size(w, h, target):
     return max(2, round(w * scale / 2) * 2), max(2, round(h * scale / 2) * 2), scale
 
 
-def build_filter(ow, oh, enhance):
-    """Enhance chain: denoise -> deband -> Lanczos scale -> CAS sharpen -> colour."""
+def build_filter(ow, oh, enhance, iw=0, ih=0, quality="balanced"):
+    """Full strong chain: denoise -> deband -> do-step Lanczos scale
+    -> CAS sharpen -> halki unsharp -> rang. Best mode sab se mazboot."""
     parts = []
     if enhance:
-        parts.append("hqdn3d=1.2:1.2:4:4")        # light noise saaf
+        if quality == "best":
+            parts.append("hqdn3d=2.0:2.0:6:6")    # zyada noise saaf
+        else:
+            parts.append("hqdn3d=1.2:1.2:4:4")    # light noise saaf
         parts.append("gradfun=1.2:8")             # banding (rangon ki seedhi) khatam
-    parts.append(f"scale={ow}:{oh}:flags=lanczos+accurate_rnd+full_chroma_inp+full_chroma_int")
+    flags = "lanczos+accurate_rnd+full_chroma_inp+full_chroma_int"
+    # bara jump ho to do steps mein scale — kinare saaf rehte hain
+    if iw and ih and max(ow / iw, oh / ih) > 2.0:
+        mw = max(2, round((iw + ow) / 2 / 2) * 2)
+        mh = max(2, round((ih + oh) / 2 / 2) * 2)
+        parts.append(f"scale={mw}:{mh}:flags={flags}")
+    parts.append(f"scale={ow}:{oh}:flags={flags}")
     if enhance:
-        parts.append("cas=0.55")                  # contrast-adaptive sharpen (kinare saaf)
-        parts.append("vibrance=0.12")             # rang gehre, skin tone kharab kiye baghair
-        parts.append("eq=contrast=1.03:brightness=0.005")
+        parts.append("cas=0.65")                  # contrast-adaptive sharpen (kinare saaf)
+        if quality in ("balanced", "best"):
+            parts.append("unsharp=5:5:0.35:5:5:0.0")  # halki extra sharpness
+        parts.append("vibrance=0.14")             # rang gehre, skin tone kharab kiye baghair
+        parts.append("eq=contrast=1.04:brightness=0.005:saturation=1.06")
     parts.append("format=yuv420p")
     return ",".join(parts)
 
@@ -122,7 +134,8 @@ def run_job(job_id):
                            started_at=time.time())
             cmd = [
                 "ffmpeg", "-y", "-i", str(src),
-                "-vf", build_filter(ow, oh, job["enhance"]),
+                "-vf", build_filter(ow, oh, job["enhance"],
+                                    info["width"], info["height"], job["quality"]),
                 "-c:v", "libx264", "-preset", preset, "-crf", crf,
                 # halki RAM wale free server (512MB) par bhi 4K chal jaye
                 "-threads", "2", "-x264-params", "rc-lookahead=10:ref=2:bframes=3",

@@ -120,6 +120,8 @@
       <button class="opt" data-v="best"><span class="radio"></span>Best<small>sab se saaf</small></button>
     </div>
 
+    <p class="hint" style="margin-top:14px">Video dalo, size chuno, upscale karo — tayyar video yahin download ho jayegi.</p>
+
     <div class="checks">
       <span class="chk" id="enhanceChk"><i>✓</i> Enhance — noise saaf, sharp, rang behtar</span>
       <span class="chk"><i>✓</i> Audio original</span>
@@ -155,14 +157,14 @@
     <h3>Kaise kaam karega</h3>
     <div class="step"><div class="num">1</div><p><b>Video upload karo</b> <span>— size aur time foran nazar aayega.</span></p></div>
     <div class="step"><div class="num">2</div><p><b>2K ya 4K chuno</b> <span>— saath quality mode, Enhance khud on.</span></p></div>
-    <div class="step"><div class="num">3</div><p><b>Progress dekho</b> <span>— server upscale karega, % saaf chalega.</span></p></div>
+    <div class="step"><div class="num">3</div><p><b>Progress dekho</b> <span>— upscale hoga, % saaf chalega.</span></p></div>
     <div class="step"><div class="num">4</div><p><b>Download karo</b> <span>— video wahi play karke check bhi kar sakte ho.</span></p></div>
   </div>
   <div class="foot">S Upscale — simple video, Ultra HD quality</div>
 </div>
 
 <script>
-let file=null, target="4k", quality="balanced", enhance=true, jobId=null, polling=null;
+let file=null, target="4k", quality="balanced", enhance=true, jobId=null, polling=null, mode="server", browserJob=null;
 const $=id=>document.getElementById(id);
 
 // before/after slider
@@ -179,6 +181,9 @@ function pickRow(id,set){
 }
 pickRow("targets",v=>{target=v;$("tagR").textContent="BAAD MEIN • "+v.toUpperCase();});
 pickRow("qualities",v=>quality=v);
+// Server mode ka server (website Cloudflare par hai, server alag hai)
+const API=location.hostname.endsWith("pages.dev")
+  ? "https://s-upscale-app-00ed0.containers.snapdeploy.app" : "";
 $("enhanceChk").onclick=()=>{enhance=!enhance;$("enhanceChk").classList.toggle("off",!enhance);};
 
 const drop=$("drop"),input=$("file");
@@ -207,14 +212,115 @@ function setFile(f){
 function setStatus(pct,text){$("barFill").style.width=pct+"%";$("status").textContent=text;}
 function fmtEta(s){if(s==null)return"";return s<60?` • takreeban ${s}s baqi`:` • takreeban ${Math.ceil(s/60)} min baqi`;}
 
+// ---- Fast browser engine: video user ke apne device par banti hai,
+// server par bojh zero, is liye kitne bhi users hon, line nahi lagti.
+function outDims(w,h){
+  const T={ "1080p":1920, "2k":2560, "4k":3840 }[target];
+  const s=Math.max(w,h)>=T?1:T/Math.max(w,h);
+  return [Math.max(2,Math.round(w*s/2)*2), Math.max(2,Math.round(h*s/2)*2)];
+}
+async function browserUpscale(){
+  const v=$("preview");
+  if(!v.videoWidth){setStatus(0,"Video load ho rahi hai, ek pal ruko…");updateGo();return;}
+  const [ow,oh]=outDims(v.videoWidth,v.videoHeight);
+  const canvas=document.createElement("canvas");canvas.width=ow;canvas.height=oh;
+  const ctx=canvas.getContext("2d");
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  // darmiyani step: pehle aadhe size tak, phir full — is se kinare saaf rehte hain
+  const step=document.createElement("canvas");
+  const big=Math.max(ow/v.videoWidth,oh/v.videoHeight)>1.6;
+  step.width=big?Math.round((v.videoWidth+ow)/2/2)*2:v.videoWidth;
+  step.height=big?Math.round((v.videoHeight+oh)/2/2)*2:v.videoHeight;
+  const sctx=step.getContext("2d");
+  sctx.imageSmoothingEnabled=true;sctx.imageSmoothingQuality="high";
+  if(enhance){
+    sctx.filter="contrast(1.03) saturate(1.10) brightness(1.01)";
+    ctx.filter="contrast(1.05) saturate(1.16) brightness(1.01)";
+  }
+  const stream=canvas.captureStream(30);
+  // audio: video element se seedha le lo (Chrome/Edge/Firefox)
+  try{
+    const vs=v.captureStream?v.captureStream():(v.mozCaptureStream?v.mozCaptureStream():null);
+    if(vs)vs.getAudioTracks().forEach(t=>stream.addTrack(t));
+  }catch(_){}
+  const base={ "1080p":16e6, "2k":28e6, "4k":45e6 }[target];
+  const mult={ fast:.65, balanced:1, best:1.35 }[quality];
+  const mimes=["video/mp4;codecs=avc1,mp4a.40.2","video/mp4",
+               "video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+  const mime=mimes.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||"";
+  if(!window.MediaRecorder){setStatus(0,"Is browser mein Fast mode nahi chalta — Server mode chuno.");updateGo();return;}
+  const rec=new MediaRecorder(stream,{mimeType:mime||undefined,
+    videoBitsPerSecond:Math.round(base*mult),audioBitsPerSecond:192000});
+  const chunks=[];rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  const ext=mime.includes("mp4")?"mp4":"webm";
+  browserJob={rec,v,cancelled:false};
+  $("cancel").classList.remove("hidden");
+  const done=new Promise(res=>rec.onstop=res);
+  v.pause();v.currentTime=0;v.muted=false;v.volume=0.0;
+  await new Promise(res=>{v.onseeked=res;setTimeout(res,800);});
+  rec.start(250);
+  const draw=()=>{
+    if(browserJob.cancelled)return;
+    sctx.drawImage(v,0,0,step.width,step.height);
+    ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
+    ctx.drawImage(step,0,0,ow,oh);
+    if(enhance){
+      // halki sharpness: wahi frame overlay mein, kinare ubhar aate hain
+      ctx.globalCompositeOperation="overlay";ctx.globalAlpha=.16;
+      ctx.drawImage(step,0,0,ow,oh);
+      ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
+    }
+    const pct=v.duration?Math.min(99,Math.round(v.currentTime/v.duration*100)):0;
+    setStatus(pct,`Fast mode: tumhare device par ${target.toUpperCase()} ban raha hai… ${pct}%  (${v.videoWidth}×${v.videoHeight} → ${ow}×${oh})`);
+    if(!v.ended&&!v.paused)requestAnimationFrame(draw);
+  };
+  v.onended=()=>{if(rec.state!=="inactive")rec.stop();};
+  try{await v.play();}catch(_){v.muted=true;await v.play();}
+  draw();
+  await done;
+  v.volume=1;
+  if(browserJob.cancelled){setStatus(0,"Cancel kar diya.");$("cancel").classList.add("hidden");updateGo();return;}
+  const blob=new Blob(chunks,{type:mime||"video/webm"});
+  const url=URL.createObjectURL(blob);
+  setStatus(100,"Ho gaya — 100%");
+  $("specBefore").textContent=`${v.videoWidth} × ${v.videoHeight}`;
+  $("specAfter").textContent=`${ow} × ${oh}`;
+  $("specSize").textContent=(blob.size/1048576).toFixed(1)+" MB";
+  $("download").href=url;
+  $("download").download=file.name.replace(/\.[^.]+$/,"")+"-"+target.toUpperCase()+"."+ext;
+  $("resultVideo").src=url;
+  $("resultCard").classList.remove("hidden");
+  $("cancel").classList.add("hidden");
+  updateGo();
+}
+
 $("go").onclick=()=>{
   if(!file)return;
+  if(mode==="browser"){
+    $("go").disabled=true;
+    $("progBox").classList.remove("hidden");
+    $("resultCard").classList.add("hidden");
+    browserUpscale().catch(e=>{setStatus(0,"Error: "+e.message);updateGo();});
+    return;
+  }
   $("go").disabled=true;
   $("progBox").classList.remove("hidden");
   $("resultCard").classList.add("hidden");
+  serverUpload();
+};
+async function serverUpload(){
+  // free server soya ho to pehle jagao (pehli dafa ~1 minute lag sakta hai)
+  setStatus(0,"Tayyar kiya ja raha hai, thoda intezar karo…");
+  for(let i=0;i<18;i++){
+    try{
+      const h=await(await fetch(API+"/api/health")).json();
+      if(h&&h.ok)break;
+    }catch(_){}
+    await new Promise(r=>setTimeout(r,5000));
+  }
   // upload with real progress
   const xhr=new XMLHttpRequest();
-  xhr.open("POST","/api/jobs");
+  xhr.open("POST",API+"/api/jobs");
   xhr.setRequestHeader("X-Filename",encodeURIComponent(file.name));
   xhr.setRequestHeader("X-Target",target);
   xhr.setRequestHeader("X-Quality",quality);
@@ -228,25 +334,30 @@ $("go").onclick=()=>{
     if(xhr.status!==202){setStatus(0,"Error: "+(data.error||"upload fail"));updateGo();return;}
     jobId=data.id;poll();
   };
-  xhr.onerror=()=>{setStatus(0,"Error: server se rabta nahi hua.");updateGo();};
+  xhr.onerror=()=>{setStatus(0,"Error: rabta nahi hua, dobara try karo.");updateGo();};
   xhr.send(file);
-};
+}
 $("cancel").onclick=async()=>{
-  if(jobId)await fetch(`/api/jobs/${jobId}/cancel`,{method:"POST"});
+  if(mode==="browser"&&browserJob){
+    browserJob.cancelled=true;browserJob.v.pause();
+    if(browserJob.rec.state!=="inactive")browserJob.rec.stop();
+    return;
+  }
+  if(jobId)await fetch(`${API}/api/jobs/${jobId}/cancel`,{method:"POST"});
 };
 
 async function poll(){
   clearTimeout(polling);
   let job;
-  try{job=await(await fetch("/api/jobs/"+jobId)).json();}
+  try{job=await(await fetch(API+"/api/jobs/"+jobId)).json();}
   catch(_){polling=setTimeout(poll,2000);return;}
   if(job.status==="done"){
     setStatus(100,"Ho gaya — 100%");
     $("specBefore").textContent=`${job.source.width} × ${job.source.height}`;
     $("specAfter").textContent=`${job.output.width} × ${job.output.height}`;
     $("specSize").textContent=job.output.size_mb+" MB";
-    $("download").href=`/api/jobs/${jobId}/download`;
-    $("resultVideo").src=`/api/jobs/${jobId}/download`;
+    $("download").href=`${API}/api/jobs/${jobId}/download`;
+    $("resultVideo").src=`${API}/api/jobs/${jobId}/download`;
     $("resultCard").classList.remove("hidden");
     $("cancel").classList.add("hidden");
     updateGo();return;

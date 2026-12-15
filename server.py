@@ -36,7 +36,7 @@ OUTPUTS.mkdir(parents=True, exist_ok=True)
 
 MAX_BYTES = int(os.environ.get("MAX_UPLOAD_MB", "500")) * 1024 * 1024
 MAX_PARALLEL = max(1, int(os.environ.get("MAX_PARALLEL", "1")))
-JOB_TTL = int(os.environ.get("JOB_TTL_MIN", "60")) * 60
+JOB_TTL = int(os.environ.get("JOB_TTL_MIN", "30")) * 60  # dono videos 30 min mein delete
 TARGETS = {"1080p": 1920, "2k": 2560, "4k": 3840}  # long side in pixels
 PRESETS = {"fast": ("veryfast", "19"), "balanced": ("medium", "17"), "best": ("slow", "14")}
 ALLOWED_EXT = (".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v")
@@ -197,7 +197,7 @@ def run_job(job_id):
 def cleanup_loop():
     """Purani files khud saaf — disk kabhi full nahi hogi."""
     while True:
-        time.sleep(300)
+        time.sleep(60)
         now = time.time()
         with jobs_lock:
             old = [jid for jid, j in jobs.items()

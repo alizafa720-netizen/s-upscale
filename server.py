@@ -166,7 +166,7 @@ def run_job(job_id):
                                     info["width"], info["height"], job["quality"]),
                 "-c:v", "libx264", "-preset", preset, "-crf", crf,
                 # halki RAM wale free server (512MB) par bhi 4K chal jaye
-                "-threads", "1", "-x264-params", "rc-lookahead=0:ref=1:bframes=0:aq-mode=0:trellis=0:sliced-threads=0",
+                "-threads", "0", "-x264-params", "rc-lookahead=0:ref=1:bframes=0",
                 "-profile:v", "high", "-level", "5.1",
                 "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
                 "-movflags", "+faststart",

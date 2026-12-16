@@ -70,6 +70,11 @@ def ai_upscale_video(src, dst, info, ow, oh, job, jobs_lock, crf="15"):
     # (target/4), bari video pehle chhoti — AI detail wahi, waqt aadha.
     aw = max(2, min(iw, round(ow / 4 / 2) * 2))
     ah = max(2, min(ih, round(oh / 4 / 2) * 2))
+    # RAM/speed cap: AI frame ki lambi side max 640
+    if max(aw, ah) > 640:
+        s = 640 / max(aw, ah)
+        aw = max(2, round(aw * s / 2) * 2)
+        ah = max(2, round(ah * s / 2) * 2)
     sess = _get_session()
     dec = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-i", str(src),

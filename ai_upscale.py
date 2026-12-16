@@ -82,12 +82,13 @@ def ai_upscale_video(src, dst, info, ow, oh, job, jobs_lock, crf="15"):
          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
         stdout=subprocess.PIPE)
     vf = (f"scale={ow}:{oh}:flags=lanczos+accurate_rnd,"
-          "cas=0.5,vibrance=0.12,eq=contrast=1.03:saturation=1.05,format=yuv420p")
+          "cas=0.75,unsharp=5:5:0.6:5:5:0.0,vibrance=0.2,"
+          "eq=contrast=1.06:saturation=1.1:brightness=0.01,format=yuv420p")
     enc_cmd = ["ffmpeg", "-y", "-v", "error",
                "-f", "rawvideo", "-pix_fmt", "rgb24",
                "-s", f"{aw * 4}x{ah * 4}", "-r", str(fps), "-i", "-",
                "-i", str(src), "-map", "0:v", "-vf", vf,
-               "-c:v", "libx264", "-preset", "ultrafast", "-crf", crf,
+               "-c:v", "libx264", "-preset", "medium", "-crf", crf,
                "-threads", "2", "-x264-params", "rc-lookahead=0:ref=1:bframes=0",
                "-profile:v", "high", "-level", "5.1",
                "-color_primaries", "bt709", "-color_trc", "bt709",

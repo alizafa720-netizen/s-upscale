@@ -66,16 +66,21 @@ def ai_upscale_video(src, dst, info, ow, oh, job, jobs_lock, crf="15"):
     import numpy as np
     iw, ih, fps = info["width"], info["height"], info["fps"] or 24
     total = max(1, int(round((info["duration"] or 0) * fps)))
+    # Speed: AI ko sirf utna frame do jitna target ke liye chahiye
+    # (target/4), bari video pehle chhoti — AI detail wahi, waqt aadha.
+    aw = max(2, min(iw, round(ow / 4 / 2) * 2))
+    ah = max(2, min(ih, round(oh / 4 / 2) * 2))
     sess = _get_session()
     dec = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-i", str(src),
+         "-vf", f"scale={aw}:{ah}:flags=lanczos",
          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
         stdout=subprocess.PIPE)
     vf = (f"scale={ow}:{oh}:flags=lanczos+accurate_rnd,"
           "cas=0.5,vibrance=0.12,eq=contrast=1.03:saturation=1.05,format=yuv420p")
     enc_cmd = ["ffmpeg", "-y", "-v", "error",
                "-f", "rawvideo", "-pix_fmt", "rgb24",
-               "-s", f"{iw * 4}x{ih * 4}", "-r", str(fps), "-i", "-",
+               "-s", f"{aw * 4}x{ah * 4}", "-r", str(fps), "-i", "-",
                "-i", str(src), "-map", "0:v", "-vf", vf,
                "-c:v", "libx264", "-preset", "faster", "-crf", crf,
                "-profile:v", "high", "-level", "5.1",
@@ -88,7 +93,7 @@ def ai_upscale_video(src, dst, info, ow, oh, job, jobs_lock, crf="15"):
     enc_cmd.append(str(dst))
     enc = subprocess.Popen(enc_cmd, stdin=subprocess.PIPE,
                            stderr=subprocess.PIPE)
-    frame_bytes = iw * ih * 3
+    frame_bytes = aw * ah * 3
     done, t0 = 0, time.time()
     try:
         while True:
@@ -99,7 +104,7 @@ def ai_upscale_video(src, dst, info, ow, oh, job, jobs_lock, crf="15"):
             raw = dec.stdout.read(frame_bytes)
             if len(raw) < frame_bytes:
                 break
-            frame = np.frombuffer(raw, dtype=np.uint8).reshape(ih, iw, 3)
+            frame = np.frombuffer(raw, dtype=np.uint8).reshape(ah, aw, 3)
             big = _ai_frame(sess, frame)
             try:
                 enc.stdin.write(big.tobytes())

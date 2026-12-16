@@ -40,7 +40,7 @@ def _ai_frame(sess, frame_rgb):
     """frame_rgb: uint8 HxWx3 -> uint8 4H x 4W x3 (tiled for big frames)."""
     import numpy as np
     h, w = frame_rgb.shape[:2]
-    tile, pad = 320, 16
+    tile, pad = 256, 12
     if h <= tile and w <= tile:
         x = frame_rgb.astype(np.float32).transpose(2, 0, 1)[None] / 255.0
         y = sess.run(None, {sess.get_inputs()[0].name: x})[0][0]
@@ -87,7 +87,8 @@ def ai_upscale_video(src, dst, info, ow, oh, job, jobs_lock, crf="15"):
                "-f", "rawvideo", "-pix_fmt", "rgb24",
                "-s", f"{aw * 4}x{ah * 4}", "-r", str(fps), "-i", "-",
                "-i", str(src), "-map", "0:v", "-vf", vf,
-               "-c:v", "libx264", "-preset", "faster", "-crf", crf,
+               "-c:v", "libx264", "-preset", "ultrafast", "-crf", crf,
+               "-threads", "2", "-x264-params", "rc-lookahead=0:ref=1:bframes=0",
                "-profile:v", "high", "-level", "5.1",
                "-color_primaries", "bt709", "-color_trc", "bt709",
                "-colorspace", "bt709", "-movflags", "+faststart"]

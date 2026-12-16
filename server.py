@@ -160,7 +160,8 @@ def run_job(job_id):
                                    finished_at=time.time())
                     return
             cmd = [
-                "ffmpeg", "-y", "-i", str(src),
+                "ffmpeg", "-y", "-noautorotate", "-i", str(src),
+                "-map", "0:v:0", "-map", "0:a?",
                 "-vf", build_filter(ow, oh, job["enhance"],
                                     info["width"], info["height"], job["quality"]),
                 "-c:v", "libx264", "-preset", preset, "-crf", crf,

@@ -82,7 +82,7 @@ def output_size(w, h, target):
 def build_filter(ow, oh, enhance, iw=0, ih=0, quality="balanced"):
     """Full strong chain: denoise -> deband -> do-step Lanczos scale
     -> CAS sharpen -> halki unsharp -> rang. Best mode sab se mazboot."""
-    parts = []
+    parts = ["format=yuv420p", "setsar=1"]
     if enhance:
         if quality == "best":
             parts.append("hqdn3d=3.0:3.0:8:8")    # mazboot noise saaf
@@ -202,7 +202,18 @@ def run_job(job_id):
                 dst.unlink(missing_ok=True)
                 return
             if proc.returncode != 0 or not dst.exists():
-                raise RuntimeError("ffmpeg fail: " + (stderr or "")[-400:])
+                # Fallback: saada filter se dobara — ajeeb file par bhi chal jaye
+                simple = ["ffmpeg", "-y", "-noautorotate", "-i", str(src),
+                          "-map", "0:v:0", "-map", "0:a?",
+                          "-vf", f"format=yuv420p,setsar=1,scale={ow}:{oh}:flags=lanczos,format=yuv420p",
+                          "-c:v", "libx264", "-preset", "veryfast", "-crf", crf,
+                          "-profile:v", "high", "-level", "5.1",
+                          "-movflags", "+faststart"]
+                simple += ["-c:a", "aac", "-b:a", "192k"] if info["has_audio"] else ["-an"]
+                simple.append(str(dst))
+                r = subprocess.run(simple, capture_output=True, text=True)
+                if r.returncode != 0 or not dst.exists():
+                    raise RuntimeError("ffmpeg fail: " + (r.stderr or stderr or "")[-400:])
             out_info = ffprobe(dst)
             # Asli size check: jo wada kiya, wahi file mein hai ya nahi
             if (out_info["width"], out_info["height"]) != (ow, oh):

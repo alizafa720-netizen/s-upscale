@@ -6,7 +6,7 @@ WORKDIR /app
 COPY server.py ai_upscale.py ./
 COPY public ./public
 RUN curl -sL -o realesr-general-x4v3.onnx \
-    "https://huggingface.co/skillsafe-ai/realesr-animevideov3/resolve/main/model.onnx" \
+    "https://huggingface.co/skillsafe-ai/realesr-general-x4v3/resolve/main/model.onnx" \
     && ls -lh realesr-general-x4v3.onnx
 ENV PORT=8080
 EXPOSE 8080

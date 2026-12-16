@@ -133,6 +133,32 @@ def run_job(job_id):
                            output={"width": ow, "height": oh},
                            scale=round(scale, 2), progress=0, eta_sec=None,
                            started_at=time.time())
+            # Best = AI detail mode (Real-ESRGAN), agar model mojood ho
+            if job["quality"] == "best" and scale > 1.01:
+                try:
+                    from ai_upscale import ai_available, ai_upscale_video
+                except Exception:
+                    ai_available = lambda: False  # noqa: E731
+                if ai_available():
+                    ok = ai_upscale_video(src, dst, info, ow, oh,
+                                          job, jobs_lock, crf=crf)
+                    with jobs_lock:
+                        cancelled = job["status"] == "cancelled"
+                    if cancelled or not ok:
+                        dst.unlink(missing_ok=True)
+                        return
+                    out_info = ffprobe(dst)
+                    if (out_info["width"], out_info["height"]) != (ow, oh):
+                        raise RuntimeError(
+                            f"Size mismatch: chahiye tha {ow}x{oh}, bana "
+                            f"{out_info['width']}x{out_info['height']}")
+                    with jobs_lock:
+                        job.update(status="done", progress=100, eta_sec=0,
+                                   dst=str(dst), ai=True,
+                                   output={**out_info,
+                                           "size_mb": round(dst.stat().st_size / 1048576, 2)},
+                                   finished_at=time.time())
+                    return
             cmd = [
                 "ffmpeg", "-y", "-i", str(src),
                 "-vf", build_filter(ow, oh, job["enhance"],

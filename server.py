@@ -38,7 +38,7 @@ MAX_BYTES = int(os.environ.get("MAX_UPLOAD_MB", "500")) * 1024 * 1024
 MAX_PARALLEL = max(1, int(os.environ.get("MAX_PARALLEL", "1")))
 JOB_TTL = int(os.environ.get("JOB_TTL_MIN", "30")) * 60  # dono videos 30 min mein delete
 TARGETS = {"1080p": 1920, "2k": 2560, "4k": 3840}  # long side in pixels
-PRESETS = {"fast": ("veryfast", "19"), "balanced": ("veryfast", "17"), "best": ("medium", "12")}
+PRESETS = {"fast": ("veryfast", "19"), "balanced": ("veryfast", "17"), "best": ("veryfast", "16")}
 ALLOWED_EXT = (".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v")
 
 jobs = {}

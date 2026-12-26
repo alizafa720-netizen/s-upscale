@@ -38,7 +38,7 @@ MAX_BYTES = int(os.environ.get("MAX_UPLOAD_MB", "500")) * 1024 * 1024
 MAX_PARALLEL = max(1, int(os.environ.get("MAX_PARALLEL", "1")))
 JOB_TTL = int(os.environ.get("JOB_TTL_MIN", "30")) * 60  # dono videos 30 min mein delete
 TARGETS = {"1080p": 1920, "2k": 2560, "4k": 3840}  # long side in pixels
-PRESETS = {"fast": ("veryfast", "19"), "balanced": ("veryfast", "17"), "best": ("veryfast", "15")}
+PRESETS = {"fast": ("veryfast", "19"), "balanced": ("veryfast", "17"), "best": ("veryfast", "16")}
 ALLOWED_EXT = (".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v")
 
 jobs = {}
@@ -84,13 +84,12 @@ def build_filter(ow, oh, enhance, iw=0, ih=0, quality="balanced"):
     -> CAS sharpen -> halki unsharp -> rang. Best mode sab se mazboot."""
     parts = ["format=yuv420p", "setsar=1"]
     if enhance:
-        # 2026-12-26: denoise halka — zyada denoise detail kha kar
-        # chehre mom-jaisay kar deta tha, original look ke khilaf hai
         if quality == "best":
-            parts.append("hqdn3d=1.2:1.2:4:4")    # halka noise saaf
+            parts.append("hqdn3d=3.0:3.0:8:8")    # mazboot noise saaf
+            parts.append("atadenoise=0.04:0.04:0.06:0.06")
         else:
-            parts.append("hqdn3d=1.0:1.0:3:3")    # light noise saaf
-        parts.append("gradfun=1.2:8")             # banding (rangon ki seedhi) khatam
+            parts.append("hqdn3d=1.6:1.6:5:5")    # light noise saaf
+        parts.append("gradfun=1.4:10")            # banding (rangon ki seedhi) khatam
     flags = "lanczos+accurate_rnd+full_chroma_inp+full_chroma_int"
     # bara jump ho to do steps mein scale — kinare saaf rehte hain
     if False and iw and ih and max(ow / iw, oh / ih) > 2.0:
@@ -99,13 +98,11 @@ def build_filter(ow, oh, enhance, iw=0, ih=0, quality="balanced"):
         parts.append(f"scale={mw}:{mh}:flags={flags}")
     parts.append(f"scale={ow}:{oh}:flags={flags}")
     if enhance:
-        # sharpen/rang bhi halke — zyada karne se kinare nakli aur
-        # rang peela/tez ho jata tha, asal jaisa nahi rehta tha
-        parts.append("cas=0.6" if quality == "best" else "cas=0.5")
+        parts.append("cas=0.9" if quality == "best" else "cas=0.75")
         if quality in ("balanced", "best"):
-            parts.append("unsharp=5:5:0.35:5:5:0.0" if quality == "best" else "unsharp=5:5:0.3:5:5:0.0")
-        parts.append("vibrance=0.10" if quality == "best" else "vibrance=0.08")
-        parts.append("eq=contrast=1.03:saturation=1.04" if quality == "best" else "eq=contrast=1.02:saturation=1.03")
+            parts.append("unsharp=5:5:0.7:5:5:0.0" if quality == "best" else "unsharp=5:5:0.45:5:5:0.0")
+        parts.append("vibrance=0.24" if quality == "best" else "vibrance=0.18")
+        parts.append("eq=contrast=1.07:brightness=0.008:saturation=1.12" if quality == "best" else "eq=contrast=1.05:brightness=0.005:saturation=1.08")
     parts.append("format=yuv420p")
     return ",".join(parts)
 

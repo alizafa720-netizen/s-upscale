@@ -1,13 +1,28 @@
-"""AI detail upscale (Real-ESRGAN general x4v3, ONNX CPU).
+"""AI detail upscale (Real-ESRGAN general x4v3 denoise-0.5, ONNX CPU).
 Har frame par AI nayi saaf detail banata hai, phir target size par
-lanczos se fit hota hai. Slow hai lekin quality sab se zyada."""
+lanczos se fit hota hai. Slow hai lekin quality sab se zyada.
+
+2026-12-26 original-look fix:
+- Model ab official denoise_strength 0.5 wala blended model hai
+  (x4v3 + wdn-x4v3 aadha aadha) — purana pure-denoise model chehre
+  mom-jaisay smooth kar deta tha. Size/speed wahi.
+- AI input cap 640 -> 960: pehle 540x960 source pehle 360x640 chhota
+  hota tha, AI 1440x2560 banata tha, phir lanczos 2160x3840 — asal
+  detail pehle step mein hi mar jati thi. Ab pura frame AI ko jata hai.
+- Tile 256 -> 384: overlap ka fazool kaam kam, ~17% tez.
+- Post chain halki: cas 0.6+unsharp ki jagah sirf cas 0.45, rang
+  natural (vibrance/eq kam), aur rgb->yuv bt709 matrix se taake
+  rang peela/ajeeb na ho."""
 import os
 import subprocess
 import threading
 import time
 from pathlib import Path
 
-MODEL = Path(__file__).resolve().parent / "realesr-general-x4v3.onnx"
+_DIR = Path(__file__).resolve().parent
+MODEL = _DIR / "realesr-general-x4v3-dn50.onnx"
+if not MODEL.exists():  # purani deployment ka model fallback
+    MODEL = _DIR / "realesr-general-x4v3.onnx"
 _session = None
 _lock = threading.Lock()
 
@@ -40,7 +55,7 @@ def _ai_frame(sess, frame_rgb):
     """frame_rgb: uint8 HxWx3 -> uint8 4H x 4W x3 (tiled for big frames)."""
     import numpy as np
     h, w = frame_rgb.shape[:2]
-    tile, pad = 256, 12
+    tile, pad = 384, 12
     if h <= tile and w <= tile:
         x = frame_rgb.astype(np.float32).transpose(2, 0, 1)[None] / 255.0
         y = sess.run(None, {sess.get_inputs()[0].name: x})[0][0]
@@ -70,9 +85,10 @@ def ai_upscale_video(src, dst, info, ow, oh, job, jobs_lock, crf="15"):
     # (target/4), bari video pehle chhoti — AI detail wahi, waqt aadha.
     aw = max(2, min(iw, round(ow / 4 / 2) * 2))
     ah = max(2, min(ih, round(oh / 4 / 2) * 2))
-    # RAM/speed cap: AI frame ki lambi side max 640
-    if max(aw, ah) > 640:
-        s = 640 / max(aw, ah)
+    # RAM/speed cap: AI frame ki lambi side max 960 (4K target ke liye
+    # 2160/4=540 x 3840/4=960 pura frame AI ko jata hai, detail nahi marti)
+    if max(aw, ah) > 960:
+        s = 960 / max(aw, ah)
         aw = max(2, round(aw * s / 2) * 2)
         ah = max(2, round(ah * s / 2) * 2)
     sess = _get_session()
@@ -81,15 +97,15 @@ def ai_upscale_video(src, dst, info, ow, oh, job, jobs_lock, crf="15"):
          "-vf", f"scale={aw}:{ah}:flags=lanczos",
          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
         stdout=subprocess.PIPE)
-    vf = (f"scale={ow}:{oh}:flags=lanczos+accurate_rnd,"
-          "cas=0.6,unsharp=5:5:0.4:5:5:0.0,vibrance=0.08,"
-          "eq=contrast=1.02:saturation=1.03,format=yuv420p")
+    vf = (f"scale={ow}:{oh}:flags=lanczos+accurate_rnd"
+          ":out_color_matrix=bt709:out_range=tv,"
+          "cas=0.45,vibrance=0.05,eq=contrast=1.01,format=yuv420p")
     enc_cmd = ["ffmpeg", "-y", "-v", "error",
                "-f", "rawvideo", "-pix_fmt", "rgb24",
                "-s", f"{aw * 4}x{ah * 4}", "-r", str(fps), "-i", "-",
                "-i", str(src), "-map", "0:v", "-vf", vf,
                "-c:v", "libx264", "-preset", "veryfast", "-crf", crf,
-               "-maxrate", "25M", "-bufsize", "50M",
+               "-maxrate", "30M", "-bufsize", "60M",
                "-threads", "2", "-x264-params", "rc-lookahead=0:ref=1:bframes=0",
                "-profile:v", "high", "-level", "5.1",
                "-color_primaries", "bt709", "-color_trc", "bt709",
